@@ -81,9 +81,7 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
   return (
     <div className="ledger-grid">
       <section className="ledger-table-card" aria-labelledby="feed-title" aria-busy={loading}>
-        <div className="table-heading">
-          <div><h2 id="feed-title">Transactions</h2><p className="table-subtitle">{data ? data.total.toLocaleString() + " records" : "Loading records…"} · select a merchant for its original description</p></div>
-        </div>
+        <h2 id="feed-title" className="sr-only">Transactions</h2>
         <div className="table-toolbar">
           <div className="search-field">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4" strokeLinecap="round"/></svg>
@@ -96,6 +94,7 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
             <option value="">All categories</option>
             {categories.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
           </select>
+          {data && !loading && (q || category) && <span className="filter-count num" aria-live="polite">{data.total.toLocaleString()} matches</span>}
         </div>
         {error && <p role="alert" className="table-feedback text-red">Couldn&apos;t load transactions: {error}</p>}
         <div className="table-scroll">
@@ -125,7 +124,7 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
             </tbody>
           </table>
           {!data && loading && <p className="table-feedback">Reading the ledger…</p>}
-          {data && !rows.length && <p className="table-feedback">No results. Try another merchant or category.</p>}
+          {data && !rows.length && <p className="table-feedback">No matching transactions.</p>}
         </div>
         {data && <div className="table-footer"><span className="num">{data.total ? offset + 1 : 0}–{Math.min(offset + PAGE, data.total)} of {data.total.toLocaleString()}</span>
           <div className="flex gap-2"><button className="ledger-btn small" disabled={offset === 0 || loading} onClick={() => { setOffset(Math.max(0, offset - PAGE)); resetSelection(); }}>← Newer</button><button className="ledger-btn small" disabled={offset + PAGE >= data.total || loading} onClick={() => { setOffset(offset + PAGE); resetSelection(); }}>Older →</button></div>
@@ -133,7 +132,7 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
       </section>
       <aside id="transaction-detail" ref={panel} className={"transaction-inspector " + (inspected ? "mobile-open" : "")} aria-label="Selected transaction" tabIndex={-1}>
         {selected ? <>
-          <header className="inspector-heading"><span className="eyebrow">Selected transaction</span><button className="mobile-dismiss" onClick={dismiss} aria-label="Close transaction details">×</button></header>
+          <header className="inspector-heading"><button className="mobile-dismiss" onClick={dismiss} aria-label="Close transaction details">×</button></header>
           <div className="inspector-main">
             <span className="merchant-mark large" data-kind={selected.amount >= 0 ? "credit" : selected.is_recurring ? "recurring" : "ordinary"} aria-hidden="true">{initial(selected)}</span>
             <h3>{selected.merchant}</h3>
@@ -146,17 +145,15 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
               <p className="inspector-raw raw">{selected.description}</p>
             </div>
             <div className="inspector-block">
-              <p className="eyebrow">Decoded record</p>
               <dl className="inspector-list">
-                <div><dt>Merchant</dt><dd>{selected.merchant}</dd></div>
                 <div><dt>Category</dt><dd>{titleCase(selected.category)}</dd></div>
-                <div><dt>Recurring</dt><dd>{selected.is_recurring ? "Yes" : "No"}</dd></div>
+                {!recurringMatch && <div><dt>Recurring</dt><dd>{selected.is_recurring ? "Yes" : "No"}</dd></div>}
                 <div><dt>Source</dt><dd>{selected.source === "user" ? "User correction" : selected.source === "llm" ? "Claude fallback" : "Model estimate"}</dd></div>
               </dl>
               {selected.source === "model" && <div className="confidence-block">
                 <p><span>Model confidence</span><strong className="num">{Math.round(selected.confidence * 100)}%</strong></p>
                 <div className="confidence-track" role="meter" aria-label="Model confidence" aria-valuenow={Math.round(selected.confidence * 100)} aria-valuemin={0} aria-valuemax={100}><span className={selected.confidence < 0.8 ? "low" : ""} style={{ width: Math.max(0, Math.min(100, selected.confidence * 100)) + "%" }}/></div>
-                {selected.confidence < .8 && <p className="unsure">Worth reviewing before relying on it.</p>}
+                {selected.confidence < .8 && <p className="unsure">Review before relying on it.</p>}
               </div>}
             </div>
             {recurringMatch && <div className="inspector-block repeating">
@@ -167,9 +164,9 @@ export function TransactionFeed({ datasetId, categories, refreshKey, onChanged, 
             {editing ? <FixEditor datasetId={datasetId} merchantKey={selected.merchant_key} merchant={selected.merchant} category={selected.category}
               onCancel={() => setEditing(false)} onDone={(m) => { setEditing(false); onChanged(m); }}/> :
               <button className="ledger-btn full" onClick={() => setEditing(true)} disabled={loading}>Edit merchant or category <span aria-hidden="true">→</span></button>}
-            <p className="inspector-note">A correction applies to matching transactions, not just this line.</p>
+            <p className="inspector-note">Edits apply to matching rows.</p>
           </div>
-        </> : <div className="inspector-content"><p className="eyebrow">Transaction detail</p><p className="text-sm text-ink-soft">Select a transaction to inspect its original bank text and classification.</p></div>}
+        </> : <div className="inspector-content"><p className="text-sm text-ink-soft">Select a transaction.</p></div>}
       </aside>
     </div>
   );

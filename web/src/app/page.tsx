@@ -79,11 +79,10 @@ export default function Home() {
   return (
     <main className="ledger-shell">
       <header className="ledger-header">
-        <div className="brand"><BookMark /><div><span className="brand-name">Ledgerlens<span className="brand-dot">.</span></span><span className="brand-subtitle">Statement workspace</span></div></div>
+        <div className="brand"><BookMark /><span className="brand-name">Ledgerlens<span className="brand-dot">.</span></span></div>
         <div className="flex flex-wrap items-center gap-2">
           {info && uploadsEnabled && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => fileRef.current?.click()}>{loading === "upload" ? "Reading statement…" : "Upload CSV"}</button>}
           {info && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => load(api.demo, "demo")}>{loading === "demo" ? "Loading…" : source === "demo" ? "Reload demo" : "Open demo"}</button>}
-          {!info && <span className="workspace-note">Bank statements, decoded.</span>}
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) load(() => api.upload(f), "upload"); }} />
         </div>
@@ -92,25 +91,21 @@ export default function Home() {
       {!info && (
         <section className="start-workspace">
           <div className="start-copy">
-            <p className="eyebrow">01 / Open a statement</p>
-            <h1>Give your bank statement<br className="hidden sm:inline"/> a second look.</h1>
-            <p className="start-body">See who you paid, spot recurring charges, and reconcile names and spending categories from the original statement text.</p>
+            <h1>Open a statement</h1>
             <div className="start-actions">
               <button type="button" className="ledger-btn primary" disabled={!!loading} onClick={() => load(api.demo, "demo")}>{loading === "demo" ? "Decoding the demo…" : "Open demo statement"} <Arrow /></button>
               {uploadsEnabled && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => fileRef.current?.click()}>{loading === "upload" ? "Reading statement…" : "Upload a bank CSV"}</button>}
             </div>
-            <p className="start-note">The demo contains a year of synthetic transactions. No bank connection required.</p>
           </div>
           <div className="example-sheet">
-            <header className="sheet-heading"><div><p className="eyebrow">How the decoder works</p><h2>From statement to ledger</h2></div><span className="sample-stamp">Synthetic sample</span></header>
+            <header className="sheet-heading"><h2>Synthetic example</h2></header>
             <div className="example-column-labels"><span>Bank description</span><span>Decoded merchant &amp; category</span></div>
-            {EXAMPLES.map((ex, i) => (
+            {EXAMPLES.map((ex) => (
               <div key={ex.raw} className="example-row">
-                <div><span className="example-number">0{i + 1}</span><p className="raw example-raw">{ex.raw}</p></div>
+                <p className="raw example-raw">{ex.raw}</p>
                 <div className="example-decoded"><Arrow /><div><strong>{ex.merchant}</strong><span>{titleCase(ex.category)}</span></div></div>
               </div>
             ))}
-            <footer className="sheet-note"><span className="status-dot" /> Original bank descriptions stay available alongside the cleaned records.</footer>
           </div>
         </section>
       )}
@@ -120,9 +115,8 @@ export default function Home() {
         <section className="statement-workspace" key={info.dataset_id}>
           <div className="statement-title">
             <div>
-              <p className="eyebrow">{source === "demo" ? "Synthetic demo" : "Imported statement"} <span className="tiny-divider" /> {o.transactions.toLocaleString()} transactions</p>
-              <h1>{source === "demo" ? "Demo statement" : "Your statement"}</h1>
-              <p className="statement-date">{fmtDate(o.first_date)} – {fmtDate(o.last_date)}</p>
+              <h1>{source === "demo" ? "Synthetic demo statement" : "Bank statement"}</h1>
+              <p className="statement-date">{fmtDate(o.first_date)} – {fmtDate(o.last_date)} <span aria-hidden="true">·</span> {o.transactions.toLocaleString()} transactions</p>
             </div>
             <div className="statement-summary">
               <div><span>Income</span><strong className="num money-positive">{usd(o.total_income, false)}</strong></div>

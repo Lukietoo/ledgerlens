@@ -23,11 +23,11 @@ export function Recurring({ data }: { data: Dashboard }) {
       </section>
 
       <section aria-labelledby="fc-title" className="rounded-lg bg-green-soft/60 px-4 py-3">
-        <h2 id="fc-title" className="text-lg font-semibold">Next month, if it looks like the last three</h2>
+        <h2 id="fc-title" className="text-lg font-semibold">Next month estimate (last 3 months)</h2>
         <dl className="num mt-2 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
           <dt className="text-ink-soft">Income</dt><dd className="text-right">{usd(f.expected_monthly_income)}</dd>
           <dt className="text-ink-soft">Subscriptions and bills</dt><dd className="text-right">−{usd(f.recurring_monthly)}</dd>
-          <dt className="text-ink-soft">Everything else, typically</dt><dd className="text-right">−{usd(f.typical_other_spending_monthly)}</dd>
+          <dt className="text-ink-soft">Other spending (typical)</dt><dd className="text-right">−{usd(f.typical_other_spending_monthly)}</dd>
           <dt className="border-t border-rule pt-1 font-semibold">Left over</dt>
           <dd className={`border-t border-rule pt-1 text-right font-semibold ${f.expected_monthly_net < 0 ? "text-red" : "text-green"}`}>
             {usd(f.expected_monthly_net)}

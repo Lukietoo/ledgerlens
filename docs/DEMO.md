@@ -1,6 +1,6 @@
 # Portfolio demo: the statement workspace
 
-Show the actual ledger in one continuous browser capture: raw bank text → decoded record → human review → recurring payments. The built-in statement is synthetic, and the model-only flow needs no LLM credentials.
+Show one continuous browser capture: raw bank text → transaction detail → human review → recurring payments. The built-in statement is synthetic, and the model-only flow needs no LLM credentials.
 
 ## Setup
 
@@ -10,7 +10,7 @@ Show the actual ledger in one continuous browser capture: raw bank text → deco
    LEDGERLENS_LLM=0 .venv/bin/uvicorn ledgerlens.service:app --workers 1
    cd web && npm run build && npm start
    ```
-3. Open the web app in a clean browser. Select **Open demo statement**. The starting page labels its three examples as synthetic; wait until the real transaction list loads.
+3. Open the web app in a clean browser. Select **Open demo statement**. The example and demo statement are labeled synthetic; wait for the transaction list.
 4. Capture system or browser video at a readable resolution. Keep the pointer visible and show actual clicks, scrolls, and typing.
 
 ## Short recording (about 24 seconds)
