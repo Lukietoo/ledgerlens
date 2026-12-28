@@ -188,7 +188,11 @@ class Ledger:
         rec = self.recurring()
         recurring_total = rec["subscriptions_monthly_total"] + rec["bills_monthly_total"]
         recurring_merchants = {i["merchant"] for i in rec["subscriptions"] + rec["bills"]}
-        other = d[d["is_spend"] & ~d["merchant"].isin(recurring_merchants)]
+        # Only recurring *rows* represented by the monthly estimate should be
+        # excluded. A one-off purchase at a merchant with a subscription (e.g.
+        # a Netflix gift card) still contributes to typical other spending.
+        included_in_recurring = d["is_recurring"] & d["merchant"].isin(recurring_merchants)
+        other = d[d["is_spend"] & ~included_in_recurring]
         discretionary = -other["amount"].sum() / n
         net = income - recurring_total - discretionary
         months_ahead = max(1, min(int(months_ahead), 12))
