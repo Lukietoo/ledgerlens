@@ -250,6 +250,21 @@ def create_demo(request: Request) -> DatasetInfo:
     return _info(s.datasets.put(ledger), ledger, s)
 
 
+def _statement_dates(values: pd.Series) -> pd.Series:
+    """Return each posting date as written, not the UTC day after offset conversion.
+
+    Bank exports may mix date-only cells with ISO timestamps or differing offsets.
+    Parsing those in one vector yields an object Series (pandas 2) or raises
+    (pandas 3). Parse distinct cells independently; repeated statement dates
+    are cached by this mapping, and unparseable dates remain missing.
+    """
+    def normalize(value):
+        parsed = pd.to_datetime(value, format="mixed", errors="coerce")
+        return None if pd.isna(parsed) else parsed.date().isoformat()
+
+    return values.map({value: normalize(value) for value in values.unique()})
+
+
 @app.post("/v1/datasets", response_model=DatasetInfo)
 async def upload_statement(request: Request, file: UploadFile) -> DatasetInfo:
     s = request.app.state
@@ -270,11 +285,10 @@ async def upload_statement(request: Request, file: UploadFile) -> DatasetInfo:
         raise HTTPException(422, "no transactions found in the file")
     raw = raw[raw["amount"] != ""].head(MAX_UPLOAD_ROWS)
     raw["amount"] = raw["amount"].astype(float)
-    raw["date"] = pd.to_datetime(raw["date"], format="mixed", errors="coerce")
+    raw["date"] = _statement_dates(raw["date"])
     raw = raw.dropna(subset=["date"])
     if raw.empty:
         raise HTTPException(422, "no rows with a parseable date and amount")
-    raw["date"] = raw["date"].dt.date.astype(str)
     ledger = await run_in_threadpool(_enrich_ledger, s, raw.reset_index(drop=True))
     return _info(s.datasets.put(ledger), ledger, s)
 
