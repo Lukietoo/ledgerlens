@@ -44,3 +44,12 @@ def test_removing_single_unconfirmed_recurring_row_would_lose_spending(statement
     assert f["recurring_monthly"] == 15.49
     assert f["typical_other_spending_monthly"] == 50
     assert f["expected_net_over_period"] == 2 * 934.51
+
+
+def test_forecast_rounding_matches_monthly_display(statement):
+    # A $1 extra one-off across three full months is 33.333 cents/month.
+    statement.df.loc[statement.df["description"] == "NETFLIX GIFT CARD", "amount"] = -121.0
+    f = statement.cashflow_forecast(12)
+    assert f["typical_other_spending_monthly"] == 40.33
+    assert f["expected_monthly_net"] == 944.18
+    assert f["expected_net_over_period"] == 11330.16
