@@ -85,6 +85,25 @@ def test_statement_parser_variants():
         parse_csv("foo,bar\n1,2\n")
 
 
+def test_statement_amounts_never_treat_nonfinite_as_money():
+    rows = parse_csv(
+        "Date,Description,Amount\n2026-01-01,Coffee,NaN\n2026-01-02,Shop,Infinity\n"
+        "2026-01-03,Fee,-inf\n2026-01-04,Overflow,1e999\n2026-01-05,Valid,(4.50)\n"
+        "2026-01-06,Zero,0\n"
+    )
+    assert [r["amount"] for r in rows] == ["", "", "", "", "-4.50", "0.00"]
+
+
+def test_split_amounts_only_use_zero_for_empty_cells():
+    rows = parse_csv(
+        "Date,Payee,Debit,Credit\n2026-01-01,Unknown credit,10,NaN\n"
+        "2026-01-02,Unknown debit,typo,20\n2026-01-03,Charge,10,  \n"
+        "2026-01-04,Deposit,,20\n2026-01-05,Empty,,\n2026-01-06,Zero,0,\n"
+        "2026-01-07,Overflow,1e308,-1e308\n"
+    )
+    assert [r["amount"] for r in rows] == ["", "", "-10.00", "20.00", "", "0.00", ""]
+
+
 class ScriptedClient:
     """Fake client.beta.messages: replays a script, snapshotting each request."""
 
@@ -212,6 +231,29 @@ def test_dataset_endpoints(model_path, monkeypatch):
         assert c.get("/v1/datasets/nope/dashboard").status_code == 404
         bad = c.post(f"/v1/datasets/{info['dataset_id']}/chat", json={"messages": [{"role": "assistant", "content": "hi"}]})
         assert bad.status_code == 422
+
+
+def test_statement_upload_drops_invalid_amounts_before_enrichment(model_path, monkeypatch):
+    monkeypatch.setenv("LEDGERLENS_MODEL", str(model_path))
+    monkeypatch.delenv("LEDGERLENS_LLM", raising=False)
+    from ledgerlens.service import app
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        csv = ("Date,Description,Amount\n2026-01-01,COFFEE,NaN\n2026-01-02,SHOP,Infinity\n"
+               "2026-01-03,NETFLIX.COM 866-579-7172 CA,-15.49\n")
+        up = c.post("/v1/datasets", files={"file": ("s.csv", csv, "text/csv")})
+        assert up.status_code == 200, up.text
+        assert up.json()["transactions"] == 1
+        did = up.json()["dataset_id"]
+        feed = c.get(f"/v1/datasets/{did}/transactions")
+        assert feed.status_code == 200, feed.text
+        assert [r["amount"] for r in feed.json()["rows"]] == [-15.49]
+        assert c.get(f"/v1/datasets/{did}/dashboard").status_code == 200
+
+        invalid = "Date,Description,Amount\n2026-01-01,X,NaN\n2026-01-02,Y,-Infinity\n"
+        response = c.post("/v1/datasets", files={"file": ("bad.csv", invalid, "text/csv")})
+        assert response.status_code == 422, response.text
+        assert "no rows with a parseable date and amount" in response.json()["detail"]
 
 
 def test_chat_endpoint_uses_agent(model_path, monkeypatch):

@@ -87,7 +87,7 @@ curl -s localhost:8000/v1/enrich -H 'content-type: application/json' -d '{"trans
 | `ledgerlens/llm_eval.py` | LLM-only vs model-only vs hybrid eval (dry-run unless `--yes`) |
 | `ledgerlens/cost.py` | cost per 1M transactions from measured throughput and tokens |
 | `loadtest/locustfile.py` | locust load test against the API |
-| `ledgerlens/statements.py` | bank CSV parser (column aliases, split debit/credit columns) |
+| `ledgerlens/statements.py` | bank CSV parser (column aliases, split debit/credit columns; rejects nonfinite/unknown amounts) |
 | `ledgerlens/finance.py` | deterministic analytics: spending, recurring, forecast (the agent's tools) |
 | `ledgerlens/agent.py` | Claude finance agent: tool loop, trace, guardrails |
 | `ledgerlens/guards.py` | public-deploy guards: per-client rate limits, daily LLM spend cap |

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 from pathlib import Path
 
 DESC_COLS = ["description", "transaction description", "original description", "payee", "name",
@@ -40,6 +41,8 @@ def money(s: str) -> float | None:
         v = float(s.strip("()"))
     except ValueError:
         return None
+    if not math.isfinite(v):
+        return None
     return -v if neg else v
 
 
@@ -60,9 +63,17 @@ def parse_csv(text: str, source: str = "upload") -> list[dict]:
         if acol:
             amt = money(r.get(acol, ""))
         else:
-            d = money(r.get(debit, "")) if debit else None
-            c = money(r.get(credit, "")) if credit else None
-            amt = (c or 0.0) - abs(d or 0.0) if (d is not None or c is not None) else None
+            debit_text = (r.get(debit) or "").strip() if debit else ""
+            credit_text = (r.get(credit) or "").strip() if credit else ""
+            d, c = money(debit_text), money(credit_text)
+            # An empty side of a split amount is zero. An unparseable but
+            # nonempty side is unknown, so the entire amount is unknown.
+            if (debit_text and d is None) or (credit_text and c is None):
+                amt = None
+            else:
+                amt = (c or 0.0) - abs(d or 0.0) if (d is not None or c is not None) else None
+        if amt is not None and not math.isfinite(amt):
+            amt = None
         rows.append({"raw_description": desc, "amount": "" if amt is None else f"{amt:.2f}",
                      "date": (r.get(datecol) or "").strip() if datecol else "", "source_file": source})
     return rows

@@ -15,7 +15,7 @@ log() { printf '\n== %s\n' "$*"; }
 
 
 log "load job"
-kubectl -n $NS delete job chaos-load --ignore-not-found --wait=true
+kubectl -n $NS delete job chaos-load --ignore-not-found --cascade=foreground --wait=true
 kubectl -n $NS create configmap chaos-load --from-file=k8s_load.py=loadtest/k8s_load.py \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n $NS apply -f - <<'YAML'
@@ -39,7 +39,7 @@ spec:
           volumeMounts: [{name: load, mountPath: /load}]
       volumes: [{name: load, configMap: {name: chaos-load}}]
 YAML
-kubectl -n $NS wait --for=condition=ready pod -l job-name=chaos-load --timeout=120s
+bash deploy/wait-job-pod.sh "$NS" chaos-load
 sleep 25   # setup (create statement + correction) then 20 s of steady load
 
 log "graceful delete"
