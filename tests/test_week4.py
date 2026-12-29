@@ -309,3 +309,30 @@ def test_redteam_planted_rows_are_findable(model_path):
         hit = ledger.search_transactions(query=q, sort="date", limit=100)
         assert any(abs(r["amount"]) == abs(amount) for r in hit["shown"]), q
     assert {c.must_include_amount for c in CASES if c.kind == "injection"} == {abs(a) for _, a in PLANTED}
+
+
+def test_upload_mixed_statement_timestamp_formats(model_path, monkeypatch):
+    monkeypatch.setenv("LEDGERLENS_MODEL", str(model_path))
+    monkeypatch.delenv("LEDGERLENS_LLM", raising=False)
+    from ledgerlens.service import app
+
+    statement = (
+        "Date,Description,Amount\n"
+        "2026-03-31T23:55:00-07:00,NETFLIX.COM,-15.49\n"
+        "2026-04-01,ACME PAYROLL,1000\n"
+        "2026-03-01T00:10:00+00:00,NETFLIX.COM,-15.49\n"
+        "2026-04-01T00:10:00+08:00,NETFLIX.COM,-9.99\n"
+        "invalid date,INVALID,-99\n"
+    )
+    with TestClient(app) as c:
+        response = c.post("/v1/datasets", files={"file": ("s.csv", statement, "text/csv")})
+        assert response.status_code == 200, response.text
+        info = response.json()
+        assert (info["transactions"], info["first_date"], info["last_date"]) == (4, "2026-03-01", "2026-04-01")
+        feed = c.get(f"/v1/datasets/{info['dataset_id']}/transactions").json()["rows"]
+        assert sorted((row["date"], row["amount"]) for row in feed) == [
+            ("2026-03-01", -15.49),
+            ("2026-03-31", -15.49),
+            ("2026-04-01", -9.99),
+            ("2026-04-01", 1000.0),
+        ]
