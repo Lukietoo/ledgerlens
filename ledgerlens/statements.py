@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from pathlib import Path
 
 DESC_COLS = ["description", "transaction description", "original description", "payee", "name",
@@ -32,18 +33,29 @@ def _find(header: list[str], candidates: list[str]) -> str | None:
     return None
 
 
+_AMOUNT = re.compile(
+    r"(?P<prefix>[+-]\s*\$|\$\s*[+-]|[+$-]?)\s*"
+    r"(?P<number>(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)"
+)
+
+
 def money(s: str) -> float | None:
-    s = (s or "").replace("$", "").replace(",", "").strip()
-    if not s:
+    s = (s or "").strip()
+    accounting = s.startswith("(") and s.endswith(")")
+    if accounting:
+        s = s[1:-1].strip()
+    # Validate punctuation before removing it. A stray parenthesis or comma
+    # can otherwise change the sign or magnitude of a transaction.
+    match = _AMOUNT.fullmatch(s)
+    if not match:
         return None
-    neg = s.startswith("(") and s.endswith(")")
-    try:
-        v = float(s.strip("()"))
-    except ValueError:
+    sign = match["prefix"].replace("$", "").strip()
+    if accounting and sign:
         return None
+    v = float(match["number"].replace(",", ""))
     if not math.isfinite(v):
         return None
-    return -v if neg else v
+    return -v if accounting or sign == "-" else v
 
 
 def parse_csv(text: str, source: str = "upload") -> list[dict]:
