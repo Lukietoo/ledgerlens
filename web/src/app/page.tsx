@@ -2,49 +2,60 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Chat } from "@/components/Chat";
-import { Decode } from "@/components/Decode";
 import { Recurring } from "@/components/Recurring";
 import { ReviewQueue } from "@/components/ReviewQueue";
 import { SpendingChart } from "@/components/SpendingChart";
 import { TransactionFeed } from "@/components/TransactionFeed";
-import { api, usd, type Dashboard, type DatasetInfo, type Txn } from "@/lib/api";
+import { api, CATEGORIES, titleCase, usd, type Dashboard, type DatasetInfo } from "@/lib/api";
 
-// Shown before anything is loaded: real-looking lines from the synthetic generator's noise model,
-// with what the shipped model (model-v3, no LLM) actually returns for each.
-const SAMPLE: Txn[] = [
-  { description: "PURCHASE AUTHORIZED ON 03/14 SQ *BLUE BOTTLE COF OAKLAND CA S382074619283746 CARD 4821", merchant: "Blue Bottle Coffee", category: "COFFEE" },
-  { description: "CHECKCARD 0412 AMZN MKTP US*2K4AB1CD2 AMZN.COM/BILL WA 30196686274025326268433", merchant: "Amazon", category: "SHOPPING" },
-  { description: "ZILLOW RENT DES:RENT ID:63YY09OPN INDN:ANDREW ANDERSON CO ID:2369560690 WEB", merchant: "Zillow Rent", category: "HOUSING" },
-  { description: "TST* GOLDEN FOX TAQUERIA BERKELEY CA", merchant: "Golden Fox Taqueria", category: "DINING", merchant_in_directory: false },
-].map((t) => ({ date: "", amount: 0, confidence: 1, source: "model", merchant_in_directory: true,
-  is_recurring: false, merchant_key: "", ...t }));
+// The shipped model's sample output, explicitly labeled as a synthetic example.
+const EXAMPLES = [
+  { raw: "PURCHASE AUTHORIZED ON 03/14 SQ *BLUE BOTTLE COF OAKLAND CA S382074619283746 CARD 4821", merchant: "Blue Bottle Coffee", category: "COFFEE" },
+  { raw: "CHECKCARD 0412 AMZN MKTP US*2K4AB1CD2 AMZN.COM/BILL WA 30196686274025326268433", merchant: "Amazon", category: "SHOPPING" },
+  { raw: "ZILLOW RENT DES:RENT ID:63YY09OPN INDN:ANDREW ANDERSON CO ID:2369560690 WEB", merchant: "Zillow Rent", category: "HOUSING" },
+];
+
+const TABS = ["Transactions", "Review", "Spending", "Recurring", "Ask"] as const;
+type Tab = typeof TABS[number];
+
+function BookMark() {
+  return <span className="brand-mark" aria-hidden="true">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><rect x="5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 3.5v17M12 8h4.5M12 12h4.5M12 16h3"/></svg>
+  </span>;
+}
+
+function Arrow({ direction = "right" }: { direction?: "right" | "down" }) {
+  return <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    {direction === "right" ? <><path d="M4 10h12M11 5l5 5-5 5"/></> : <><path d="M10 4v12M5 11l5 5 5-5"/></>}
+  </svg>;
+}
 
 export default function Home() {
   const [info, setInfo] = useState<DatasetInfo | null>(null);
   const [dash, setDash] = useState<Dashboard | null>(null);
-  const [examples, setExamples] = useState<Txn[]>(SAMPLE);
-  const [loading, setLoading] = useState<string | null>(null);
+  const [source, setSource] = useState<"demo" | "upload">("demo");
+  const [tab, setTab] = useState<Tab>("Transactions");
+  const [loading, setLoading] = useState<"demo" | "upload" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // a correction changes totals, the chart, subscriptions and the review list: refetch them all
   const [refreshKey, setRefreshKey] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  // public demo servers can turn statement uploads off; hide the button rather than fail on click
   const [uploadsEnabled, setUploadsEnabled] = useState(true);
   useEffect(() => {
     api.health().then((h) => setUploadsEnabled(h.uploads_enabled !== false)).catch(() => {});
   }, []);
 
-  async function load(start: () => Promise<DatasetInfo>, label: string) {
+  async function load(start: () => Promise<DatasetInfo>, label: "demo" | "upload") {
     setLoading(label);
     setError(null);
     try {
       const i = await start();
-      const [d, feed] = await Promise.all([api.dashboard(i.dataset_id), api.transactions(i.dataset_id, { limit: 200 })]);
+      const d = await api.dashboard(i.dataset_id);
       setInfo(i);
       setDash(d);
+      setSource(label);
+      setTab("Transactions");
       setNotice(null);
-      setExamples(pickExamples(feed.rows));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -66,83 +77,71 @@ export default function Home() {
 
   const o = dash?.overview;
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-24 sm:px-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 py-6">
-        <p className="text-[17px] font-semibold tracking-[-0.01em]">Ledgerlens</p>
-        <div className="flex flex-wrap gap-2">
-          {uploadsEnabled && (
-            <button onClick={() => fileRef.current?.click()} disabled={!!loading}
-                    className="rounded-md border border-ink/20 px-3.5 py-2 text-sm font-medium hover:border-ink/50 disabled:opacity-50">
-              {loading === "upload" ? "Reading your statement…" : "Upload a bank CSV"}
-            </button>
-          )}
-          <button onClick={() => load(api.demo, "demo")} disabled={!!loading}
-                  className="rounded-md bg-ink px-3.5 py-2 text-sm font-medium text-surface hover:bg-ink/90 disabled:opacity-50">
-            {loading === "demo" ? "Loading a year of transactions…" : info ? "Reload demo" : "Try it on a demo account"}
-          </button>
+    <main className="ledger-shell">
+      <header className="ledger-header">
+        <div className="brand"><BookMark /><span className="brand-name">Ledgerlens<span className="brand-dot">.</span></span></div>
+        <div className="flex flex-wrap items-center gap-2">
+          {info && uploadsEnabled && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => fileRef.current?.click()}>{loading === "upload" ? "Reading statement…" : "Upload CSV"}</button>}
+          {info && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => load(api.demo, "demo")}>{loading === "demo" ? "Loading…" : source === "demo" ? "Reload demo" : "Open demo"}</button>}
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) load(() => api.upload(f), "upload"); }} />
         </div>
       </header>
 
-      <section className="border-b border-rule pb-10 pt-6" aria-label="What Ledgerlens does">
-        <Decode examples={examples} />
-        {o ? (
-          <p className="mt-6 text-ink-soft">
-            {o.transactions.toLocaleString()} transactions from {fmtDate(o.first_date)} to {fmtDate(o.last_date)}:{" "}
-            <span className="num text-ink">{usd(o.total_spending, false)}</span> spent,{" "}
-            <span className="num text-ink">{usd(o.total_income, false)}</span> earned.
-            {dash && dash.enrichment.llm_routed > 0 && <> {dash.enrichment.llm_routed} lines were named by Claude.</>}
-          </p>
-        ) : (
-          <p className="mt-6 max-w-xl text-ink-soft">
-            Bank statements say <span className="raw text-ink">AMZN MKTP US*2K4AB1CD2</span>. Ledgerlens works out who you paid,
-            what kind of spending it was, and which charges come back every month. Then you can ask it questions.
-            Your statement stays in memory on the server and is never saved.
-          </p>
-        )}
-        {error && <p role="alert" className="mt-4 text-sm text-red">{error}</p>}
-      </section>
-
-      <p aria-live="polite" className={notice ? "sticky top-3 z-10 mx-auto mt-4 w-fit rounded-full bg-ink px-4 py-1.5 text-sm text-surface shadow" : "sr-only"}>
-        {notice}
-      </p>
-
-      {info && dash && (
-        <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-12">
-            <SpendingChart data={dash} />
-            <ReviewQueue datasetId={info.dataset_id} refreshKey={refreshKey} onChanged={changed} />
-            <TransactionFeed datasetId={info.dataset_id} refreshKey={refreshKey} onChanged={changed} categories={Object.keys(
-              dash.monthly_by_category.reduce((acc, m) => ({ ...acc, ...m }), {} as Record<string, unknown>),
-            ).filter((k) => k !== "month").sort()} />
+      {!info && (
+        <section className="start-workspace">
+          <div className="start-copy">
+            <h1>Open a statement</h1>
+            <div className="start-actions">
+              <button type="button" className="ledger-btn primary" disabled={!!loading} onClick={() => load(api.demo, "demo")}>{loading === "demo" ? "Decoding the demo…" : "Open demo statement"} <Arrow /></button>
+              {uploadsEnabled && <button type="button" className="ledger-btn" disabled={!!loading} onClick={() => fileRef.current?.click()}>{loading === "upload" ? "Reading statement…" : "Upload a bank CSV"}</button>}
+            </div>
           </div>
-          <aside className="space-y-10 lg:sticky lg:top-6 lg:self-start">
-            <Chat datasetId={info.dataset_id} />
-            <Recurring data={dash} />
-          </aside>
-        </div>
+          <div className="example-sheet">
+            <header className="sheet-heading"><h2>Synthetic example</h2></header>
+            <div className="example-column-labels"><span>Bank description</span><span>Decoded merchant &amp; category</span></div>
+            {EXAMPLES.map((ex) => (
+              <div key={ex.raw} className="example-row">
+                <p className="raw example-raw">{ex.raw}</p>
+                <div className="example-decoded"><Arrow /><div><strong>{ex.merchant}</strong><span>{titleCase(ex.category)}</span></div></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {error && <div className="ledger-error" role="alert">{error}</div>}
+
+      {info && o && dash && (
+        <section className="statement-workspace" key={info.dataset_id}>
+          <div className="statement-title">
+            <div>
+              <h1>{source === "demo" ? "Synthetic demo statement" : "Bank statement"}</h1>
+              <p className="statement-date">{fmtDate(o.first_date)} – {fmtDate(o.last_date)} <span aria-hidden="true">·</span> {o.transactions.toLocaleString()} transactions</p>
+            </div>
+            <div className="statement-summary">
+              <div><span>Income</span><strong className="num money-positive">{usd(o.total_income, false)}</strong></div>
+              <div><span>Spending</span><strong className="num">{usd(o.total_spending, false)}</strong></div>
+              <div><span>Recurring / month</span><strong className="num">{usd(dash.recurring.subscriptions_monthly_total + dash.recurring.bills_monthly_total, false)}</strong></div>
+            </div>
+          </div>
+          <nav className="workspace-nav" aria-label="Statement views">
+            {TABS.map((t) => <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+          </nav>
+          <div className="notice" role="status" aria-live="polite" hidden={!notice}>{notice}</div>
+          <div hidden={tab !== "Transactions"}>
+            <TransactionFeed datasetId={info.dataset_id} refreshKey={refreshKey} onChanged={changed}
+                             categories={[...CATEGORIES].sort()} recurring={dash.recurring} />
+          </div>
+          {tab === "Review" && <div className="work-section"><ReviewQueue datasetId={info.dataset_id} refreshKey={refreshKey} onChanged={changed} /></div>}
+          {tab === "Spending" && <div className="work-section"><SpendingChart data={dash} /></div>}
+          {tab === "Recurring" && <div className="work-section recurring-view"><Recurring data={dash} /></div>}
+          <div className="work-section chat-view" hidden={tab !== "Ask"}><Chat datasetId={info.dataset_id} /></div>
+        </section>
       )}
     </main>
   );
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
-// Hero examples: card purchases where the merchant's name isn't legible in the bank's text,
-// i.e. the lines that actually needed decoding. Bank transfers and P2P make poor examples.
-const key = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
-const ACH = /\b(DES:|PPD|WEB ID|CO ID)\b|^ZELLE|^VENMO/i;
-
-function pickExamples(rows: Txn[]): Txn[] {
-  const seen = new Set<string>();
-  const decoded = rows.filter((r) =>
-    r.amount < 0 && !ACH.test(r.description) && r.category !== "TRANSFER" &&
-    !key(r.description).includes(key(r.merchant)));
-  const pool = decoded.length >= 3 ? decoded : rows.filter((r) => r.amount < 0);
-  return pool
-    .filter((r) => (seen.has(r.merchant) ? false : (seen.add(r.merchant), true)))
-    .slice(0, 6);
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }

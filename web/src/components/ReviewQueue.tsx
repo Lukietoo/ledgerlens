@@ -37,12 +37,8 @@ export function ReviewQueue({ datasetId, refreshKey, onChanged }: {
 
   return (
     <section aria-labelledby="review-title">
-      <h2 id="review-title" className="text-lg font-semibold">Double-check these</h2>
-      <p className="text-[13px] text-ink-soft">
-        {items.length
-          ? "Ledgerlens is least sure about these. One fix applies to every transaction from that merchant."
-          : "Nothing left to check. Everything here has been confirmed or fixed."}
-      </p>
+      <h2 id="review-title" className="sr-only">Review uncertain merchants</h2>
+      <p className="text-[13px] text-ink-soft">{items.length ? "Edits apply to matching rows." : "No remaining merchants to review."}</p>
       <ul className="mt-3 divide-y divide-rule/70">
         {items.map((it) => (
           <li key={it.merchant_key} className="py-2.5">

@@ -42,8 +42,8 @@ export function Chat({ datasetId }: { datasetId: string }) {
   return (
     <section aria-labelledby="chat-title" className="rounded-lg border border-rule bg-surface">
       <div className="border-b border-rule px-4 py-3">
-        <h2 id="chat-title" className="text-lg font-semibold">Ask about your money</h2>
-        <p className="text-[13px] text-ink-soft">Claude answers from your transactions. Every number comes from a calculation, not a guess.</p>
+        <h2 id="chat-title" className="sr-only">Ask about your money</h2>
+        <p className="text-[13px] text-ink-soft">Claude · statement-based calculations.</p>
       </div>
 
       <div className="max-h-[420px] space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">

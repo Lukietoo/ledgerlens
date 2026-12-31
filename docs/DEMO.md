@@ -1,36 +1,36 @@
-# 90-second demo video
+# Portfolio demo: the statement workspace
 
-The shot list for a screen recording. Times are targets; the story is: raw bank text → the
-decode → the numbers → asking a question → why it's cheap.
+Show one continuous browser capture: raw bank text → transaction detail → human review → recurring payments. The built-in statement is synthetic, and the model-only flow needs no LLM credentials.
 
-## Setup (5 minutes)
+## Setup
 
-1. Use a **production build**. It's faster, and it hides Next's dev badge:
+1. Install the pinned model as described in the README; use the actual service, not a mocked response.
+2. Start the production app:
    ```bash
-   .venv/bin/uvicorn ledgerlens.service:app --workers 1      # with ANTHROPIC_API_KEY exported, for chat
-   cd web && npm run build && npm start                        # http://localhost:3000
+   LEDGERLENS_LLM=0 .venv/bin/uvicorn ledgerlens.service:app --workers 1
+   cd web && npm run build && npm start
    ```
-2. Use a clean browser window at 1440×900, 110% zoom, with no extensions or bookmarks bar.
-3. Click **Try it on a demo account** once before recording, so the first real load is warm.
-   Reload the page.
-4. Record with QuickTime (File → New Screen Recording), or Loom for a webcam bubble.
-   Voiceover reads best recorded separately and laid over the video.
+3. Open the web app in a clean browser. Select **Open demo statement**. The example and demo statement are labeled synthetic; wait for the transaction list.
+4. Capture system or browser video at a readable resolution. Keep the pointer visible and show actual clicks, scrolls, and typing.
 
-## Shots
+## Short recording (about 24 seconds)
 
-| time | on screen | say |
-|---|---|---|
-| 0:00–0:08 | The landing page. The hero shows `PURCHASE AUTHORIZED ON 03/14 SQ *BLUE BTL COF…` → **Blue Bottle Coffee**. | "This is what your bank actually sends. Every fintech has to turn it into something a person can read." |
-| 0:08–0:18 | Click **Try it on a demo account**. The dashboard fills in; the hero cycles through real lines from the statement. | "Ledgerlens does that for a whole year of transactions in a fraction of a second: merchant, category, and what recurs." |
-| 0:18–0:32 | Scroll to **Transactions**. Hover a row: raw text in grey under the clean name. Point at an amber **Claude** tag and an **unsure** tag. | "A LightGBM model handles most of it in about 13 milliseconds. When it's unsure, or it's never seen the merchant, it asks Claude, once per merchant, then caches the answer." |
-| 0:32–0:42 | Glance at **Spending by month**, then **Subscriptions** and the **Next month** forecast. | "From there it's real numbers: subscriptions, bills, what you'll have left next month." |
-| 0:42–1:05 | In the chat, click **Which subscriptions cost the most?** When it answers, open **Checked N calculations** to show the tool calls. Then type *"Can I afford a $1,200 trip next month?"* | "The agent never does math itself. Every number comes from a calculation you can inspect, and the statement text is treated as data, so a sketchy Venmo memo can't hijack it." |
-| 1:05–1:22 | Cut to the README results table, then the cost table. | "On merchants it's never seen, it goes from 54% for rules to 84%, and on a third party's data, the model plus Claude reaches 90%. The hybrid matches running Claude on everything, at about $1 instead of $26 per million transactions, and it serves 11,000 transactions a second." |
-| 1:22–1:30 | Back to the dashboard hero, or the GitHub repo page. | "Ledgerlens: bank statements, decoded. Code and evals are on GitHub." |
+| Time | What to show |
+| --- | --- |
+| 0–3s | The sample source descriptions alongside their decoded names and categories. Click **Open demo statement**. |
+| 3–9s | The transaction ledger fills in. Click an uncertain transaction (for example Pmusa on the current demo), show its original bank description and model confidence in the inspector. |
+| 9–16s | Search for `Grammarly`. Show the actual matching rows, the recurring indicator, monthly cost and next expected date. |
+| 16–24s | Use **Edit merchant or category** to confirm the existing name and category for this synthetic merchant. Save for all, showing the actual correction affects matching rows and updates the source label. |
 
-## Don't
+Don't change the output to make the model look better. In particular, don't label a confidence percentage as measured accuracy. If the deterministic synthetic example changes, choose a different real row with the equivalent behavior instead of inventing records.
 
-- Don't show a terminal or `.env` while recording: API keys show up in scrollback.
-- Don't upload your real bank CSV on camera. Use the demo account.
-- Don't claim real-data accuracy in the voiceover until the hand-labeled eval exists. Say "on
-  merchants it's never seen", which is true of the synthetic benchmark.
+## Optional longer walkthrough
+
+- **Review:** the model's lowest-confidence merchants, ranked by how many records a correction can affect.
+- **Spending:** monthly spending across categories, using the chart hover to reveal the underlying totals.
+- **Recurring:** subscriptions, bills and a forecast based on the most recent three months.
+- **Ask:** only if an actual provider is configured, run a question and open its calculation trace. The model-only recording intentionally does not use the chat provider.
+
+The README reports two distinct benchmarks. The shipped category model scores 75.3% on 14,206 held-out transactions in a third party's synthetic dataset, versus 33.9% for rules alone. Real customer data has not been evaluated. Do not describe this as real-world bank accuracy or present the generated demo statement as a real account.
+
+Never upload a real bank statement onto a public demo or display API credentials in the recording.
