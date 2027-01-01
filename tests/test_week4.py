@@ -338,6 +338,27 @@ def test_upload_mixed_statement_timestamp_formats(model_path, monkeypatch):
         ]
 
 
+def test_upload_apple_card_export_counts_purchases_as_spending(model_path, monkeypatch):
+    # Apple Card lists purchases as positive amounts; they must land as money out.
+    monkeypatch.setenv("LEDGERLENS_MODEL", str(model_path))
+    monkeypatch.delenv("LEDGERLENS_LLM", raising=False)
+    from ledgerlens.service import app
+
+    statement = (
+        "Transaction Date,Clearing Date,Description,Merchant,Category,Type,Amount (USD),Purchased By\n"
+        "03/02/2026,03/03/2026,NETFLIX.COM 866-579-7172 CA,Netflix,Other,Purchase,15.49,Pat\n"
+        "03/14/2026,03/15/2026,STARBUCKS STORE 1234 BERKELEY CA,Starbucks,Restaurants,Purchase,5.75,Pat\n"
+        "03/20/2026,03/20/2026,ACH DEPOSIT INTERNET TRANSFER,Payment,Payment,Payment,-21.24,Pat\n"
+    )
+    with TestClient(app) as c:
+        up = c.post("/v1/datasets", files={"file": ("apple.csv", statement, "text/csv")})
+        assert up.status_code == 200, up.text
+        did = up.json()["dataset_id"]
+        feed = c.get(f"/v1/datasets/{did}/transactions").json()["rows"]
+        assert sorted(r["amount"] for r in feed) == [-15.49, -5.75, 21.24]
+        assert c.get(f"/v1/datasets/{did}/dashboard").status_code == 200
+
+
 def test_upload_bank_of_america_export_with_summary_block(model_path, monkeypatch):
     monkeypatch.setenv("LEDGERLENS_MODEL", str(model_path))
     monkeypatch.delenv("LEDGERLENS_LLM", raising=False)
