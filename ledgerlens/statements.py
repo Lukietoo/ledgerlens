@@ -58,9 +58,31 @@ def money(s: str) -> float | None:
     return -v if accounting or sign == "-" else v
 
 
+HEADER_SCAN_ROWS = 25
+
+
+def _skip_preamble(text: str) -> str:
+    """Drop summary lines above the real header. Bank of America checking exports,
+    for one, open with a "Description,,Summary Amt." block of balances and a blank
+    line before "Date,Description,Amount,Running Bal.". The header is the first row
+    naming both a description column and an amount (or debit/credit) column; with
+    none in the first rows the text is left as it is."""
+    reader = csv.reader(io.StringIO(text))
+    start = 0
+    for _ in range(HEADER_SCAN_ROWS):
+        try:
+            row = next(reader)
+        except StopIteration:
+            break
+        if _find(row, DESC_COLS) and (_find(row, AMOUNT_COLS) or _find(row, DEBIT_COLS) or _find(row, CREDIT_COLS)):
+            return "".join(io.StringIO(text).readlines()[start:]) if start else text  # same lines csv counted
+        start = reader.line_num
+    return text
+
+
 def parse_csv(text: str, source: str = "upload") -> list[dict]:
     """Rows of {raw_description, amount (str, signed), date, source_file}."""
-    reader = csv.DictReader(io.StringIO(text.lstrip("﻿")))
+    reader = csv.DictReader(io.StringIO(_skip_preamble(text.lstrip("﻿"))))
     header = reader.fieldnames or []
     dcol = _find(header, DESC_COLS)
     if not dcol:
