@@ -357,3 +357,26 @@ def test_upload_apple_card_export_counts_purchases_as_spending(model_path, monke
         feed = c.get(f"/v1/datasets/{did}/transactions").json()["rows"]
         assert sorted(r["amount"] for r in feed) == [-15.49, -5.75, 21.24]
         assert c.get(f"/v1/datasets/{did}/dashboard").status_code == 200
+
+
+def test_upload_bank_of_america_export_with_summary_block(model_path, monkeypatch):
+    monkeypatch.setenv("LEDGERLENS_MODEL", str(model_path))
+    monkeypatch.delenv("LEDGERLENS_LLM", raising=False)
+    from ledgerlens.service import app
+
+    statement = (
+        "Description,,Summary Amt.\n"
+        "Beginning balance as of 03/01/2026,,\"1,000.00\"\n"
+        "Ending balance as of 03/31/2026,,\"1,984.51\"\n"
+        "\n"
+        "Date,Description,Amount,Running Bal.\n"
+        "03/01/2026,Beginning balance as of 03/01/2026,,\"1,000.00\"\n"
+        "03/02/2026,NETFLIX.COM 866-579-7172 CA,\"-15.49\",\"984.51\"\n"
+        "03/15/2026,ACME CORP DES:PAYROLL ID:123,\"1,000.00\",\"1,984.51\"\n"
+    )
+    with TestClient(app) as c:
+        up = c.post("/v1/datasets", files={"file": ("bofa.csv", statement, "text/csv")})
+        assert up.status_code == 200, up.text
+        assert up.json()["transactions"] == 2
+        feed = c.get(f"/v1/datasets/{up.json()['dataset_id']}/transactions").json()["rows"]
+        assert sorted(r["amount"] for r in feed) == [-15.49, 1000.0]
